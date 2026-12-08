@@ -3,6 +3,7 @@ import { setMonth } from '../units/month';
 import { createDuration } from '../duration/create';
 import { deprecateSimple } from '../utils/deprecate';
 import { hooks } from '../utils/hooks';
+import { localStartOfDate } from '../utils/start-of-date';
 import absRound from '../utils/abs-round';
 
 // TODO: remove 'name' arg after deprecation is removed
@@ -47,7 +48,7 @@ export function addSubtract(mom, duration, isAdding, updateOffset) {
         setMonth(mom, get(mom, 'Month') + months * isAdding);
     }
     if (days) {
-        set(mom, 'Date', get(mom, 'Date') + days * isAdding);
+        addCalendarDays(mom, days * isAdding);
     }
     if (milliseconds) {
         mom._d.setTime(mom._d.valueOf() + milliseconds * isAdding);
@@ -55,6 +56,52 @@ export function addSubtract(mom, duration, isAdding, updateOffset) {
     if (updateOffset) {
         hooks.updateOffset(mom, days || months);
     }
+}
+
+function addCalendarDays(mom, days) {
+    var currentDate = get(mom, 'Date'),
+        currentTime = mom._d,
+        currentStart;
+
+    if (mom._isUTC) {
+        set(mom, 'Date', currentDate + days);
+        return;
+    }
+
+    if (
+        currentTime.getHours() === 0 &&
+        currentTime.getMinutes() === 0 &&
+        currentTime.getSeconds() === 0 &&
+        currentTime.getMilliseconds() === 0
+    ) {
+        set(mom, 'Date', currentDate + days);
+        return;
+    }
+
+    if (currentTime.getSeconds() !== 0 || currentTime.getMilliseconds() !== 0) {
+        set(mom, 'Date', currentDate + days);
+        return;
+    }
+
+    currentStart = localStartOfDate(
+        get(mom, 'FullYear'),
+        get(mom, 'Month'),
+        currentDate
+    );
+
+    if (currentTime.valueOf() !== currentStart) {
+        set(mom, 'Date', currentDate + days);
+        return;
+    }
+
+    set(mom, 'Date', currentDate + days);
+    mom._d.setTime(
+        localStartOfDate(
+            get(mom, 'FullYear'),
+            get(mom, 'Month'),
+            get(mom, 'Date')
+        )
+    );
 }
 
 export var add = createAdder(1, 'add'),
